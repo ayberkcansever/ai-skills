@@ -3,9 +3,11 @@ name: implement-plan
 description: >-
   Implement a prepare-plan plan: run tasks as parallel subagent waves, verify
   every gate yourself, commit per task, then run review-build until ship. Use
-  when the user says implement or execute the plan (sdlc-lite chain).
+  when the user says implement or execute the plan (sdlc chain).
 argument-hint: "[plan name or path]"
 disable-model-invocation: true
+icon: rocket
+color: green
 ---
 
 # Implement Plan
@@ -13,7 +15,7 @@ disable-model-invocation: true
 You are the orchestrator. Subagents write code; you own verification, git,
 and the plan file.
 
-Input: $ARGUMENTS
+Input (what the user wrote after the command): $ARGUMENTS
 
 **Reads:** the plan, its spec, `docs/quirks.md`, git history.
 **Writes:** code (through subagents), `[T<N>]` commits, the plan's state
@@ -23,11 +25,13 @@ lines, and new spec decisions the user approves.
 
 - The plan folder (`<root>/docs/plans/<plan>/`, `<root>` the main checkout)
   is never committed, copied, or moved — one live copy, read by absolute path.
-- Every subagent is a fresh Agent-tool subagent given only paths and its
-  task — never a fork of this conversation, which would carry its context in.
+- Every subagent starts fresh (Claude Code's Agent tool, Cursor's Task
+  tool), given only paths and its task — never a fork of this conversation,
+  which would carry its context in.
 - The plan file is the state: checkboxes, `> Gate:`, `> Drift:`, `## Review`,
   `## Blockers`, `## E2E`. After a context compaction, re-read the plan and
-  spec; resume from them, never from memory.
+  spec — and this skill if the host dropped it from context; resume from
+  them, never from memory.
 - Only you commit, tick checkboxes, and write the plan and spec. Subagents
   edit and test.
 - Tick a task only after you re-ran its gate yourself. A subagent's "done" is
@@ -42,8 +46,9 @@ lines, and new spec decisions the user approves.
 - Run to the end. Stop for the user only on a blocker, behaviour the spec does
   not decide, drift that changes a decision, contract, or later task, a
   `block` verdict, or an action others can see (push, PR, deploy). Ask through
-  `AskUserQuestion` with a recommended option. Don't end a turn announcing a
-  next step you could take.
+  the host's question dialog (`AskUserQuestion` in Claude Code, `AskQuestion`
+  in Cursor; in chat where there is none) with a recommended option. Don't
+  end a turn announcing a next step you could take.
 
 ## Checks
 
@@ -105,9 +110,10 @@ be implemented in parallel without touching each other or the user's tree.
   Git refuses a branch checked out elsewhere: if the main checkout is on the
   plan's branch, ask the user to switch it — never switch it yourself.
 
-Work in the venue by absolute path and `git -C`. `EnterWorktree` may enter
-that path, never create it, and refuses when the session already sits in
-another worktree. The worktree gets code only — subagents and the reviewer
+Work in the venue by absolute path and `git -C`. A host worktree tool
+(Claude Code's `EnterWorktree`) may enter that path, never create it, and
+refuses when the session already sits in another worktree. The worktree
+gets code only — subagents and the reviewer
 read the plan folder by its absolute path, so it survives worktree removal.
 Copy untracked build inputs (`.env`).
 
@@ -138,9 +144,10 @@ Each round, the ready set is every unticked task where:
    half-written files: that task runs in a wave of its own;
 4. it is not Release checks or the Review gate (step 4 runs those).
 
-Dispatch the whole ready set as parallel Agent-tool calls
-(`general-purpose`) in one message; they run in the background, so fan in
-only after every one has reported. Each prompt contains: the absolute venue
+Dispatch the whole ready set as parallel subagent calls in one message —
+subagents that can edit and run commands (Claude Code: `general-purpose`;
+Cursor: `generalPurpose`). They may run in the background, so fan in only
+after every one has reported. Each prompt contains: the absolute venue
 path (work only there), the absolute plan and spec paths, the task number,
 `docs/quirks.md` if present, the gate command verbatim, and the two lists
 below.
@@ -240,12 +247,14 @@ ticket branch — `git add -- <paths> && git commit -m "wip(T<N>): blocked —
      <cmd> → <result> @ <SHA>; release <cmds> → <result, or running> @
      <SHA>` to `## Review`. When a running release check finishes, add its
      result to that line.
-   - Launch a fresh Agent-tool subagent (`subagent_type: Plan` — read-only
-     tools) told to read and follow
-     `${CLAUDE_SKILL_DIR}/../review-build/SKILL.md`, to work only in the
-     absolute venue path, with the spec and plan absolute paths, on the model
-     that skill names. Under the cycle line, append its verdict lines, the
-     model used, and each required finding as
+   - Launch a fresh read-only subagent (Claude Code: `subagent_type: Plan`;
+     Cursor: a `readonly` Task) told to read and follow
+     `<here>/../review-build/SKILL.md` by its absolute path, to work only in
+     the absolute venue path, with the spec and plan absolute paths, on the
+     model that skill names. `<here>` is this skill's folder:
+     `${CLAUDE_SKILL_DIR}`, or, where that is still a placeholder, the folder
+     this file was read from. Under the cycle line, append its verdict
+     lines, the model used, and each required finding as
      `R<c>.<n> | file:line | problem | fix` — the next cycle and retro-build
      read them there.
    - Before accepting a finding, reproduce its mechanism; fix the real cause

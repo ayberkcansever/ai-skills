@@ -3,9 +3,11 @@ name: prepare-plan
 description: >-
   Turn an idea or ticket into a decision spec and a task plan, grounded in the
   codebase. Use when the user invokes prepare-plan or asks to plan or spec a
-  change (sdlc-lite chain). Do not use to implement.
+  change (sdlc chain). Do not use to implement.
 argument-hint: "[plan name or TICKET-ID] [ticket link or idea]"
 disable-model-invocation: true
+icon: book-open
+color: blue
 ---
 
 # Prepare Plan
@@ -13,7 +15,7 @@ disable-model-invocation: true
 Interview the user into a spec of provable decisions, then write a plan
 implement-plan can schedule. Stop for approval after each.
 
-Input: $ARGUMENTS
+Input (what the user wrote after the command): $ARGUMENTS
 
 **Reads:** the ticket and its linked docs, the code, `docs/quirks.md`, any
 existing spec or plan for the ticket.
@@ -37,10 +39,12 @@ untracked files; `.gitignore` is tracked).
 
 - Read the ticket before asking anything, and the code before asking anything
   it could answer. Ask only what would change the plan.
-- Ask through `AskUserQuestion`, written as *Asking* below: up to 4
-  questions per call whose answers don't depend on each other — a question
-  that reshapes the others goes alone. Free-form answers arrive through the
-  built-in "Other".
+- Ask through the host's question dialog (`AskUserQuestion` in Claude Code,
+  `AskQuestion` in Cursor), written as *Asking* below: up to 4 questions
+  per call whose answers don't depend on each other — a question that
+  reshapes the others goes alone. The user can always answer in their own
+  words. No dialog on this host → the same questions in chat, options
+  lettered.
 - An unanswered question stays open. "Probably", "sure", "we'll see" are not
   decisions — re-ask with a sharper recommendation and force a yes / no.
 - Every decision has a `Check:` — runnable command, named test, or
@@ -64,7 +68,7 @@ untracked files; `.gitignore` is tracked).
   `plan-approved`. Changing a decision after an approval sets it back to
   `draft`.
 - After a context compaction, re-read the spec and plan — the files are the
-  truth.
+  truth — and this skill if the host dropped it from context.
 
 ## Asking
 
@@ -90,6 +94,9 @@ dialog.
   first, labelled `(Recommended)`, and its description says why and what it
   assumes about the business. If you would be guessing, recommend none and
   say so.
+- A dialog without one of these fields (no header, no option description)
+  → the description follows the label: `<outcome> — <what happens and what
+  it costs>`.
 - Before sending, reread each question as someone who skipped Discovery. If
   it takes a second read, cut code detail or split it in two.
 
@@ -290,8 +297,7 @@ language without file paths or code names — and ask:
 `**Status:** spec-approved <date>`; otherwise return to step 5. Short lane
 skips this stop — step 9 approves both files at once.
 
-`spec.md` (the v1 layout plus Status, Assumptions, and Open questions, so
-either chain's reviewer can read it):
+`spec.md`:
 
 ```markdown
 # <plan> — <one-line goal>
@@ -400,9 +406,9 @@ Consumers row is handled; no task implements a non-goal; no placeholders;
 dependencies acyclic; no Coverage item left `open`; every `Gate:` is a task
 check, and every release-only check sits under Release checks `Covers:`.
 
-**Standard lane:** dispatch a fresh Agent-tool subagent
-(`subagent_type: Plan` — read-only; never a fork of this conversation) given
-only the two absolute paths. Ask
+**Standard lane:** dispatch a fresh read-only subagent (Claude Code:
+`subagent_type: Plan`; Cursor: a `readonly` Task; never a fork of this
+conversation) given only the two absolute paths. Ask
 for the first questions an engineering reviewer, the product owner, and the
 on-call engineer would raise, and for any decision whose `Example:` or
 `Check:` it could not act on. Answer each in the files or put it to the user —
@@ -417,7 +423,7 @@ plan as pictures if they want to see it first; never run it unasked. On yes
 set `**Status:** plan-approved <date>` and say:
 
 > Plan `<plan>` ready at `<absolute folder path>`. Start a fresh session
-> (`/clear`) and run `/implement-plan <plan>` — the files carry everything,
+> (`/clear`, or a new chat) and run `/implement-plan <plan>` — the files carry everything,
 > and implementation runs best on a clean context.
 
 Do not paste the files into chat.

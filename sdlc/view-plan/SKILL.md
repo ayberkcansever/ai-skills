@@ -4,7 +4,7 @@ description: >-
   Draw a prepare-plan plan as one page of pictures a person can take in at a
   glance: the business flows and the technical flows as simple animated
   drawings, plus the product's real screens. Use when the user runs view-plan
-  or asks to see, picture, or visualize a plan (sdlc-lite chain). On demand
+  or asks to see, picture, or visualize a plan (sdlc chain). On demand
   only; it never changes the spec or the plan.
 argument-hint: "[plan name]"
 disable-model-invocation: true
@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 # View Plan
 
-Input: $ARGUMENTS
+Input (what the user wrote after the command): $ARGUMENTS
 
 A spec is written for the agents that build it. This page is for the person
 who approves it: they should understand what changes, for whom, and how it
@@ -62,8 +62,10 @@ never padding.
 
 ## Build
 
-Copy `${CLAUDE_SKILL_DIR}/template.html` and `build.py` into the page's
-folder and write the content into the copy; the template carries the look
+Copy `template.html` and `build.py` from this skill's folder
+(`${CLAUDE_SKILL_DIR}`, or, where that is still a placeholder, the folder
+this file was read from) into the page's folder and write the content into
+the copy; the template carries the look
 (a pastel take on the ai-skills banner: indigo night, periwinkle, lavender,
 Inter and JetBrains Mono), the components (hero toggle, flow cards, drawing
 classes, notification card, phone frame with click-to-enlarge) and their

@@ -1,6 +1,6 @@
-"""Render assets/banner-sdlc-lite.png with headless Chrome.
+"""Render assets/banner-sdlc.png with headless Chrome.
 
-Usage: python3 assets/banner-sdlc-lite.py   (CHROME=<path> to override the browser)
+Usage: python3 assets/banner-sdlc.py   (CHROME=<path> to override the browser)
 """
 import math
 import os
@@ -19,6 +19,7 @@ NODES = [  # x, label, sublabel, color, icon
     (1280, "retro-build", "amend · prune", "#b066ff", "cycle"),
 ]
 STATE_X, STATE_Y, STATE_R = 768, 168, 62
+VIEW_X = 1280
 
 
 def hexagon(cx, cy, r):
@@ -46,6 +47,9 @@ def icon(kind, cx, cy, color):
                 f'<path d="M{cx+12},{cy-28} L{cx+24},{cy-19} L{cx+12},{cy-8}" {s}/>'
                 f'<path d="M{cx+28},{cy+6} A30,30 0 0 1 {cx-22},{cy+20}" {s}/>'
                 f'<path d="M{cx-12},{cy+28} L{cx-24},{cy+19} L{cx-12},{cy+8}" {s}/>')
+    if kind == "eye":
+        return (f'<path d="M{cx-30},{cy} Q{cx},{cy-27} {cx+30},{cy} Q{cx},{cy+27} {cx-30},{cy} z" {s}/>'
+                f'<circle cx="{cx}" cy="{cy}" r="9" {s}/>')
     if kind == "folder":
         return (f'<path d="M{cx-26},{cy-18} h18 l6,7 h28 v32 h-52 z" {s}/>'
                 f'<path d="M{cx-10},{cy+2} h20 M{cx-10},{cy+10} h14" {s} stroke-width="3"/>')
@@ -84,6 +88,12 @@ parts.append(label(STATE_X + 96, STATE_Y + 28, "state on disk", 20, "#8a93c4", a
 for x, *_ in NODES:
     parts.append(f'<path d="M{STATE_X},{STATE_Y + STATE_R + 8} L{x},{NODE_Y - INNER_R - 4}" stroke="#4fb4ff" stroke-opacity="0.45" '
                  f'stroke-width="2" stroke-dasharray="4 8" stroke-linecap="round"/>')
+
+# view-plan draws the plan on demand; it only reads the state folder
+parts.append(arrow(STATE_X + 352, STATE_Y, VIEW_X - STATE_R - 16, STATE_Y, "#c98bff", dashed=True))
+parts.append(node(VIEW_X, STATE_Y, STATE_R + 10, STATE_R, "#c98bff", "eye"))
+parts.append(label(VIEW_X, STATE_Y + STATE_R + 46, "view-plan", 24))
+parts.append(label(VIEW_X, STATE_Y + STATE_R + 72, "on demand", 17, "#b99cff", mono=True))
 
 # main chain
 (x0, *_), (x1, *_), (x2, *_), (x3, *_) = NODES

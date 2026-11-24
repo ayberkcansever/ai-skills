@@ -3,7 +3,7 @@ name: review-build
 description: >-
   Strict review of the branch diff against the ticket spec. implement-plan
   runs it as the review gate; invoke directly after a dev session or before a
-  PR (sdlc-lite chain).
+  PR (sdlc chain).
 argument-hint: "[plan name]"
 disable-model-invocation: true
 context: fork
@@ -12,7 +12,7 @@ agent: Plan
 
 # Review Build
 
-Input: $ARGUMENTS
+Input (what the user wrote after the command): $ARGUMENTS
 
 **Reads:** the branch diff, the spec, the plan (including earlier `## Review`
 cycles), `docs/quirks.md`, the repo's `AGENTS.md` / `CLAUDE.md`.
@@ -21,12 +21,15 @@ records them.
 
 ## Setup
 
-- **Independence:** you run in a fresh, read-only context — `/review-build`
-  forks into a `Plan` subagent (frontmatter), and implement-plan launches a
-  fresh `Plan` subagent on this file. You see no implementer conversation
-  and never edit. The same model is fine; independence comes from the
-  context.
-- **Model:** the Agent tool's strongest offered model, unless pinned here:
+- **Independence:** you run in a fresh, read-only context: you see no
+  implementer conversation and never edit. implement-plan launches a fresh
+  read-only subagent on this file; in Claude Code `/review-build` forks
+  into one (frontmatter). Invoked directly on a host that does not fork
+  (Cursor) — you can see earlier work in this conversation — launch a
+  fresh read-only subagent told to read and follow this file with the same
+  input, and relay its report. The same model is fine; independence comes
+  from the context.
+- **Model:** the strongest model the subagent tool offers, unless pinned here:
   `review-model:` (unset). A pinned model that cannot launch → the launcher
   asks the user, never substitutes silently.
 - **Plan:** the spec and plan absolute paths given; else

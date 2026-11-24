@@ -1,7 +1,7 @@
 ---
 name: retro-build
 description: >-
-  Post-merge retrospective on the sdlc-lite chain from one ticket's
+  Post-merge retrospective on the sdlc chain from one ticket's
   artifacts; proposes amendments and deletions to the skills. Use after merge
   and deploy, or when an escaped defect traces to a ticket. Not the next step
   after implement-plan.
@@ -11,11 +11,12 @@ disable-model-invocation: true
 
 # Retro Build
 
-Input: $ARGUMENTS
+Input (what the user wrote after the command): $ARGUMENTS
 
 Judge the process, not the code. Never edit a skill file without per-item
-approval. The skills live in `<skills>` =
-`$(cd -P "${CLAUDE_SKILL_DIR}/.." && pwd)` — resolved, because the install
+approval. `<here>` is this skill's folder: `${CLAUDE_SKILL_DIR}`, or, where that is
+still a placeholder, the folder this file was read from. The skills live in
+`<skills>` = `$(cd -P "<here>/.." && pwd)` — resolved, because the install
 is per-folder symlinks. It must be inside a git repo so every change is a
 revertible commit with its evidence — a copied install is not, so ask for
 the skills repo path. `retro-log.md` is `<skills>/retro-log.md`; create it
@@ -68,7 +69,7 @@ Each signal runs these in order; the first failure drops it:
 ## 4. Propose deletions
 
 Rules cost tokens on every run, and stronger models need fewer of them. For
-each sdlc-lite skill, list rules with no related signal in the last 5
+each skill in the chain, list rules with no related signal in the last 5
 `retro-log.md` entries as deletion candidates — never an `## Invariants`
 bullet, which stays quiet because it works. A quiet rule may be working,
 so a deletion is a trial: approved deletions are committed with `retro-prune`
@@ -86,8 +87,10 @@ Evidence: <verbatim quote + location>
 Prevents: <failure class>   (deletions: Saves: <words>)
 ```
 
-plus a drop table (`signal | gate failed`). Ask per item through
-`AskUserQuestion` — apply / repo-fact / drop, recommended option first. Then:
+plus a drop table (`signal | gate failed`). Ask per item through the host's
+question dialog (`AskUserQuestion` in Claude Code, `AskQuestion` in Cursor;
+in chat where there is none) — apply / repo-fact / drop, recommended option
+first. Then:
 
 - Apply minimal edits; append the drop table and metrics line to
   `retro-log.md` under `## <plan> — <date>`.
