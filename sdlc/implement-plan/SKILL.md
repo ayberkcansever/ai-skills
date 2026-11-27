@@ -108,18 +108,20 @@ lines each, and never a message with nothing new ("still waiting").
   `<here>/scripts/watch-progress.sh <log>` with the longest timeout,
   re-armed when it expires — then dispatch the subagents in the background
   where the host allows (`run_in_background: true`) and post one line:
-  `[0/5 tasks · wave 1/2] T1, T2, T3 run in the background; I post when one
-  finishes, fails its gate, waits or is blocked, and every 3 minutes
-  otherwise.` The script prints a line when a task is `done`, `fixing`,
-  `waiting` or `blocked`, and a `heartbeat` with every task's current step
-  after 3 quiet minutes (never the same one twice in a row, unless 9
-  minutes pass). Turn each into one roll-up:
-  `[1/5 tasks · wave 1/2] T2 done (gate green, 4 tests) · T1 coding · T3 running gate`.
-  Routine steps and your own `orch` lines never wake you; they stay in the
-  log for whoever tails it. A report from a subagent whose `done` you
-  already posted needs no line; post one line when the whole wave is back,
-  then stop the watch. No background or watch → post the roll-up as each
-  subagent returns.
+  `[0/5 tasks · wave 1/2] T1, T2, T3 run in the background; I post as each
+  reports, when one fails its gate, waits or is blocked, and every 3
+  minutes otherwise.` Then post only these, each one line:
+  - each subagent's report, with the others' current steps from
+    `<here>/scripts/watch-progress.sh --now <log>`:
+    `[0/5 tasks · wave 1/2] T2 done (gate green, 4 tests) · T1 coding · T3 running gate`;
+  - each watch event: a task `fixing`, `waiting` or `blocked`, or a
+    `heartbeat` with every task's current step after 3 quiet minutes
+    (never the same one twice in a row, unless 9 minutes pass).
+  Every report gets its line, so never post "waiting on …". `<done>` in the
+  prefix counts committed tasks. Routine steps and your own `orch` lines
+  never wake you; they stay in the log for whoever tails it. When the whole
+  wave is back, stop the watch and go on to the fan-in. No background or
+  watch → post the same line as each subagent returns.
 - **Push notifications** only when the run needs the user (a blocker, a
   question, a `block` verdict) or is finished; never for a routine
   milestone.
@@ -279,8 +281,10 @@ else is reverted.
 Then serially, in task order:
 
 1. Check the tests guard the change: on each line of logic the task added
-   or edited, make the small slip a real bug would — flip a comparison or
-   condition, swap `and`/`or`, shift a boundary, return a different value —
+   or edited, make the small slip a real bug would, in the code itself
+   (never a comment, docstring or string that only looks like it) — flip a
+   comparison or condition, swap `and`/`or`, shift a boundary, return a
+   different value —
    run the task's tests, see one fail, restore the line. Aim for the slip
    most likely to get past the tests; an edit to old code counts too. Still
    green → the tests are too weak; re-dispatch the task with the slip that
