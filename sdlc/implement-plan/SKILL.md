@@ -81,38 +81,51 @@ win over the plan, and the defaults below apply only where neither says.
 ## Progress
 
 The user watches this session; the subagents' work is hidden from them.
-Keep them told what is happening now, without being asked:
+Every message tells them where the run is, without being asked: one or two
+lines each, and never a message with nothing new ("still waiting").
+`<here>` is this skill's folder (§ 4 says how to find it).
 
+- **Start line:** before the venue, one line naming the run:
+  `Plan <plan>: <n> tasks in <w> waves; finish: full | light`.
+- **Where the run is:** start every later status line with a prefix —
+  `[<done>/<total> tasks · wave <w>/<W>]` during the waves, then
+  `[release]`, `[review c<n>]`.
+- **Status lines:** at every step change, one line saying what just ended
+  (with its result), what runs now, and what it waits on: venue and
+  baseline, each wave's start (`T3 <title> · T4 <title>`), the fan-in, gate
+  re-runs and the mutation check, each commit (SHA), the fast check, each
+  release check as it lands (say how long a slow one takes), each review
+  cycle (verdict and finding count). Waiting on the user → say so first.
 - **Task list:** keep the host's task list (the Claude desktop app's own
   list where it has one, else Claude Code's task tools) with one item per
   plan task, plus Release checks and Review; move each item as it starts
   and ends.
-- **Status lines:** at every step change, post one line saying what just
-  ended (with its result), what runs now, and what it waits on: venue and
-  baseline, each wave's start (`wave 2: T3 <title> · T4 <title>`), each
-  subagent's return, gate re-runs and the mutation check, each commit
-  (SHA), the fast check, release checks, each review cycle (verdict and
-  finding count). Waiting on the user → say so first.
 - **Progress log:** `<root>/docs/plans/<plan>/progress.log` is the run's
   timeline. Subagents append to it as their hard limits say; append your
-  own steps as `HH:MM orch <step>: <detail>`.
-- **During a wave:** start watching the log first, then dispatch the
-  subagents in the background where the host allows (Claude Code:
-  `run_in_background: true`) and say they run in the background and you
-  will post at milestones. Watch for milestones only — a task `done`,
-  `fixing`, `waiting` or `blocked` — (Claude Code: `Monitor` on
-  `tail -n0 -F <log> | grep --line-buffered -E ' T[0-9.]+ (done|fixing|waiting|blocked):'`,
-  re-armed when it expires) and post a one-line roll-up for each:
-  `wave 2 — T3: done (gate green) · T4: coding · T5: fixing (attempt 2)`.
-  The other steps, and your own `orch` lines, stay in the log for whoever
-  tails it; the filter keeps your own writes from waking you. A subagent
-  whose `done` you already posted needs no line when its report arrives;
-  post once when the whole wave is back. Stop the watch when the wave fans
-  in. No background or watch → post the roll-up as each subagent returns.
+  own steps as `HH:MM orch <step>: <detail>`, and `HH:MM orch wave <w>:
+  <tasks>` as each wave starts.
+- **During a wave:** start the watch first — Claude Code: `Monitor` running
+  `<here>/scripts/watch-progress.sh <log>` with the longest timeout,
+  re-armed when it expires — then dispatch the subagents in the background
+  where the host allows (`run_in_background: true`) and post one line:
+  `[0/5 tasks · wave 1/2] T1, T2, T3 run in the background; I post when one
+  finishes, fails its gate, waits or is blocked, and every 3 minutes
+  otherwise.` The script prints a line when a task is `done`, `fixing`,
+  `waiting` or `blocked`, and a `heartbeat` with every task's current step
+  after 3 quiet minutes (never the same one twice in a row, unless 9
+  minutes pass). Turn each into one roll-up:
+  `[1/5 tasks · wave 1/2] T2 done (gate green, 4 tests) · T1 coding · T3 running gate`.
+  Routine steps and your own `orch` lines never wake you; they stay in the
+  log for whoever tails it. A report from a subagent whose `done` you
+  already posted needs no line; post one line when the whole wave is back,
+  then stop the watch. No background or watch → post the roll-up as each
+  subagent returns.
 - **Push notifications** only when the run needs the user (a blocker, a
-  question, a `block` verdict) or is finished; never for a routine milestone.
-- **Long checks:** say what started and roughly how long it takes; report
-  each result as it lands.
+  question, a `block` verdict) or is finished; never for a routine
+  milestone.
+- **End:** one summary — each task's commit (SHA), the checks and their
+  results, what was skipped and why, open follow-ups, and the progress
+  log's path.
 
 ## 1. Load
 
