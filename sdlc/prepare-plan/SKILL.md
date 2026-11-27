@@ -422,8 +422,9 @@ finish) — and ask for approval. Mention that `/view-plan <plan>` draws the
 plan as pictures if they want to see it first; never run it unasked. On yes
 set `**Status:** plan-approved <date>` and say:
 
-> Plan `<plan>` ready at `<absolute folder path>`. Start a fresh session
-> (`/clear`, or a new chat) and run `/implement-plan <plan>` — the files carry everything,
-> and implementation runs best on a clean context.
+> Plan `<plan>` ready at `<absolute folder path>`. Run `/implement-plan <plan>` —
+> the files carry everything, and implementation runs best on a clean context. In the
+> Claude desktop app it moves itself to a fresh session; elsewhere start one first
+> (`/clear`, or a new chat).
 
 Do not paste the files into chat.

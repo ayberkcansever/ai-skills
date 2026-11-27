@@ -119,9 +119,13 @@ Pick the entry point that fits the task:
 - **`prepare-plan`** — any change, from a ticket key or a one-line idea. Picks
   the short or standard lane and stops for approval after the spec and again
   after the plan.
-- **`implement-plan`** — a `plan-approved` plan, in a fresh session. Re-run it
-  with the same name to resume; it reconciles the plan's checkboxes with
-  `git log`.
+- **`implement-plan`** — a `plan-approved` plan, in a fresh session. In the
+  Claude desktop app it starts that session itself and continues there
+  (`--here` keeps it in the current one); elsewhere start one first. It posts
+  a status line at every step and relays the subagents' progress from
+  `docs/plans/<name>/progress.log` (`tail -f` it to watch them yourself).
+  Re-run it with the same name to resume; it reconciles the plan's
+  checkboxes with `git log`.
 - **`review-build`** — standalone only after a manual dev session or before a
   PR; implement-plan already runs it until `ship`.
 - **`view-plan`** — any plan, any time, when you want to see it rather than
@@ -131,8 +135,9 @@ Pick the entry point that fits the task:
 the plan (ticket key or a short name) and writes `docs/plans/<name>/spec.md`
 and `plan.md` under the **main checkout** (even from a linked worktree, so
 the folder outlives worktree cleanup); the folder is added to
-`.git/info/exclude` and never committed. After planning, start a fresh
-session and run `/implement-plan <name>`; without a name the skills fall back
+`.git/info/exclude` and never committed. After planning, run
+`/implement-plan <name>` in a fresh session (the desktop app opens one for
+you); without a name the skills fall back
 to the plan used in this session, then the branch name. Everything a later skill
 needs — answers, assumptions, open questions, approvals (`**Status:**`),
 review findings (`R<c>.<n>`), release steps — is in those two files.

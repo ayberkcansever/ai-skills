@@ -4,7 +4,7 @@ description: >-
   Implement a prepare-plan plan: run tasks as parallel subagent waves, verify
   every gate yourself, commit per task, then run review-build until ship. Use
   when the user says implement or execute the plan (sdlc chain).
-argument-hint: "[plan name or path]"
+argument-hint: "[plan name or path] [--here]"
 disable-model-invocation: true
 icon: rocket
 color: green
@@ -74,19 +74,76 @@ win over the plan, and the defaults below apply only where neither says.
   auth, deploy, migration or alerting code, or a path the repo names as
   risky, list those files and ask once whether to skip anyway. Record
   `light finish: release checks skipped by the user` under `## Review` and
-  in the last commit message. Only the user turns it on.
+  in the last task commit's message as you make it — never amend a commit
+  to add it (every task already committed → `## Review` only). Only the
+  user turns it on.
+
+## Progress
+
+The user watches this session; the subagents' work is hidden from them.
+Keep them told what is happening now, without being asked:
+
+- **Task list:** keep the host's task list (the Claude desktop app's own
+  list where it has one, else Claude Code's task tools) with one item per
+  plan task, plus Release checks and Review; move each item as it starts
+  and ends.
+- **Status lines:** at every step change, post one line saying what just
+  ended (with its result), what runs now, and what it waits on: venue and
+  baseline, each wave's start (`wave 2: T3 <title> · T4 <title>`), each
+  subagent's return, gate re-runs and the mutation check, each commit
+  (SHA), the fast check, release checks, each review cycle (verdict and
+  finding count). Waiting on the user → say so first.
+- **Progress log:** `<root>/docs/plans/<plan>/progress.log` is the run's
+  timeline. Subagents append to it as their hard limits say; append your
+  own steps as `HH:MM orch <step>: <detail>`.
+- **During a wave:** start watching the log first, then dispatch the
+  subagents in the background where the host allows (Claude Code:
+  `run_in_background: true`) and say they run in the background and you
+  will post at milestones. Watch for milestones only — a task `done`,
+  `fixing`, `waiting` or `blocked` — (Claude Code: `Monitor` on
+  `tail -n0 -F <log> | grep --line-buffered -E ' T[0-9.]+ (done|fixing|waiting|blocked):'`,
+  re-armed when it expires) and post a one-line roll-up for each:
+  `wave 2 — T3: done (gate green) · T4: coding · T5: fixing (attempt 2)`.
+  The other steps, and your own `orch` lines, stay in the log for whoever
+  tails it; the filter keeps your own writes from waking you. A subagent
+  whose `done` you already posted needs no line when its report arrives;
+  post once when the whole wave is back. Stop the watch when the wave fans
+  in. No background or watch → post the roll-up as each subagent returns.
+- **Push notifications** only when the run needs the user (a blocker, a
+  question, a `block` verdict) or is finished; never for a routine milestone.
+- **Long checks:** say what started and roughly how long it takes; report
+  each result as it lands.
 
 ## 1. Load
 
 `<root>` is the main checkout:
 `root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`.
-The input names a plan or a path → `$root/docs/plans/<plan>/plan.md` or that
-path. No input → the plan prepared or implemented earlier in this session,
-else the current branch name or its ticket key, else ask once. Read the plan
-and its spec.
+The input (without a `--here` flag) names a plan or a path →
+`$root/docs/plans/<plan>/plan.md` or that path. No input → the plan prepared
+or implemented earlier in this session, else the current branch name or its
+ticket key, else ask once. Read the plan and its spec.
 The spec's `**Status:**` is not `plan-approved`, or `## Open questions` is not
 empty → stop and say the plan is not ready. Raise gaps or concerns before
 touching code.
+
+**Fresh session.** The orchestrator runs best on a clean context, so the
+run moves itself to a new session once the plan is ready. Go on here
+instead when the input holds `--here`, when this command is the session's
+first message (it is already fresh), or when the host has no session-start
+tool (only the Claude desktop app has `mcp__ccd_session__start_session`;
+load it with `ToolSearch` when it is deferred). Otherwise call it once:
+
+- `initiation: "user_asked"`, `context: "fresh"`, `cwd: <root>`,
+  `use_worktree: false` (§ 2 makes the venue), title `Implement <plan>`;
+- `prompt`: `/implement-plan <absolute plan.md path> --here`, then a line
+  saying: if that command did not load, read this skill's `SKILL.md` (give
+  its absolute path) and follow it with that input — the skill cannot be
+  called as a tool;
+- `background`: the plan's name and the spec and plan paths.
+
+Then tell the user the run continues in that session, link it, and stop:
+no venue, plan or code change here. The start is refused or the user picks
+"Do it here" → go on here.
 
 ## 2. Venue
 
@@ -146,9 +203,10 @@ Each round, the ready set is every unticked task where:
 
 Dispatch the whole ready set as parallel subagent calls in one message —
 subagents that can edit and run commands (Claude Code: `general-purpose`;
-Cursor: `generalPurpose`). They may run in the background, so fan in only
-after every one has reported. Each prompt contains: the absolute venue
-path (work only there), the absolute plan and spec paths, the task number,
+Cursor: `generalPurpose`), in the background where the host allows (§
+Progress), so fan in only after every one has reported. Each prompt
+contains: the absolute venue path (work only there), the absolute plan and
+spec paths, the absolute progress log path, the task number,
 `docs/quirks.md` if present, the gate command verbatim, and the two lists
 below.
 
@@ -174,8 +232,16 @@ case calls for something else, do that and say why in your report:
 
 Hard limits — the tree, the plan, and the data are shared:
 
-- Stay inside the task's `Files:`; wave-mates are editing the rest of the
-  tree. No drive-by refactors, and no dependency the plan does not name.
+- Stay inside the task's `Files:` (the progress log is the one exception);
+  wave-mates are editing the rest of the tree. No drive-by refactors, and
+  no dependency the plan does not name.
+- Progress: the user follows you through the progress log. At each step
+  change, append one line, never rewriting the file:
+  `echo "$(date +%H:%M) T<N> <step>: <detail>" >> "<progress log>"`.
+  Steps: `reading`, `writing tests`, `red` (the new tests fail as
+  expected), `coding`, `running gate`, `fixing` (gate red, attempt k,
+  one-line cause), `waiting` (on what), `blocked` (why), `done` (gate
+  result). A few words of detail; never secrets or file contents.
 - Never delete, skip, or loosen an existing test or assertion, except those
   the task's `Tests:` names. Another one that must change → change it and
   report it as `> Drift:` with the reason.
